@@ -70,3 +70,29 @@ export function checkPresets(def) {
     assert.ok(energy(left, left.length - 20 * TICK) < held * 1e-4, `${p.name} fades after release`);
   }
 }
+
+// Voices: chords stay finite, sound, and stop after the keys are released.
+export function checkVoices(Voices, def) {
+  const v = new Voices(SR, { voices: 4 });
+  assert.equal(v.setPreset('no such preset'), false);
+  assert.equal(v.setPreset(def.presets()[0].name), true);
+  const n = SR * 2;
+  const left = new Float32Array(n);
+  const right = new Float32Array(n);
+  for (const note of [57, 60, 64]) v.noteOn(note, 0.8);
+  v.render(left.subarray(0, SR / 2), right.subarray(0, SR / 2), SR / 2);
+  assert.equal(v.voices.filter((x) => x.held).length, 3, 'three keys, three voices');
+  // More keys than voices: the oldest is taken, nothing breaks.
+  for (const note of [67, 69, 72]) v.noteOn(note);
+  assert.equal(v.voices.filter((x) => x.held).length, 4);
+  v.allNotesOff();
+  assert.equal(v.voices.filter((x) => x.held).length, 0);
+  // Odd block sizes cross the tick boundaries.
+  for (let at = SR / 2; at < n; at += 333) {
+    const count = Math.min(333, n - at);
+    v.render(left.subarray(at, at + count), right.subarray(at, at + count), count);
+  }
+  for (let i = 0; i < n; i++) assert.ok(Number.isFinite(left[i]) && Number.isFinite(right[i]), 'finite');
+  assert.ok(energy(left, 0, SR / 2) > 1e-5, 'sounds');
+  assert.ok(energy(right, 0, SR / 2) > 1e-5, 'sounds on the right too');
+}

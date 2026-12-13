@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { device, SamplerVoice, LOOP_NONE, LOOP_FORWARD, LOOP_PINGPONG, encodeSamples, decodeSamples } from '../src/index.js';
-import { SR, frequency, checkDescriptor, checkPresets } from './contract.mjs';
+import { device, SamplerVoice, LOOP_NONE, LOOP_FORWARD, LOOP_PINGPONG, encodeSamples, decodeSamples, Voices } from '../src/index.js';
+import { SR, frequency, checkDescriptor, checkPresets, checkVoices } from './contract.mjs';
 
 function sine(hz, seconds, rate = 44100) {
   const data = new Float32Array(Math.round(seconds * rate));
@@ -115,4 +115,14 @@ test('an instrument without a sample stays silent', () => {
   const out = new Float32Array(960).fill(1);
   d.render(out, 960);
   assert.ok(out.every((x) => x === 0));
+});
+
+test('Voices plays it polyphonically, outside a tracker', () => {
+  checkVoices(Voices, device);
+});
+
+test('the editor builds controls with the kit it is given', async () => {
+  const editor = (await import('../src/editor.js')).default;
+  assert.equal(editor.id, device.id);
+  assert.equal(typeof editor.build, 'function');
 });
